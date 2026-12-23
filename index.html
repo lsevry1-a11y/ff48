@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>FF48 Booth Manager — 擺攤銷售管理</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            pos: {
+              bg: '#0a0a0c',
+              surface: '#141418',
+              card: '#1c1c22',
+              border: '#2a2a32',
+              text: '#f5f5f7',
+              muted: '#9ca3af',
+              green: '#10b981',
+              red: '#ef4444',
+              amber: '#f59e0b',
+              blue: '#3b82f6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 基礎深色背景與隱藏捲軸優化 */
+    html, body {
+      background-color: #0a0a0c;
+      color: #f5f5f7;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a2a32;
+      border-radius: 9999px;
+    }
+    /* 底部安全區域內距 */
+    .pb-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+    }
+    .nav-safe {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    /* 按鈕點擊微縮反饋 */
+    .btn-press:active {
+      transform: scale(0.97);
+    }
+    /* 數字輸入框隱藏上下箭頭 */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col items-center bg-pos-bg text-pos-text">
+
+  <!-- 主應用程式容器（限制最大寬度以模擬手機 POS 最佳手感，桌面版置中顯示） -->
+  <div id="app" class="w-full max-w-md min-h-screen flex flex-col bg-pos-bg relative shadow-2xl border-x border-pos-border/40">
+
+    <!-- 頂部狀態列 -->
+    <header class="sticky top-0 z-30 bg-pos-surface/95 backdrop-blur-md border-b border-pos-border px-4 py-3 flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-pos-green animate-pulse"></span>
+          <h1 id="header-title" class="text-base font-bold tracking-tight text-white">FF48 Booth Manager</h1>
+        </div>
+        <p id="header-date" class="text-xs text-pos-muted mt-0.5 tabular-nums"></p>
+      </div>
+      <button onclick="openSettingsModal()" class="p-2.5 rounded-xl bg-pos-card border border-pos-border text-pos-muted hover:text-white active:bg-pos-border transition btn-press" aria-label="活動設定">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <!-- 主要內容區域 -->
+    <main id="main-content" class="flex-1 px-4 pt-4 pb-safe overflow-y-auto space-y-4">
+      <!-- 動態渲染 5 個分頁內容 -->
+    </main>
+
+    <!-- 固定式底部導覽列 -->
+    <nav class="fixed bottom-0 z-30 w-full max-w-md bg-pos-surface/95 backdrop-blur-md border-t border-pos-border nav-safe">
+      <div class="grid grid-cols-5 h-16">
+        <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center justify-center gap-1 text-pos-muted hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+          </svg>
+          <span class="text-[11px] font-medium">首頁</span>
+        </button>
+
+        <button onclick="switchTab('sale')" data-tab="sale" class="nav-btn flex flex-col items-center justify-center gap-1 text-pos-muted hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <span class="text-[11px] font-medium">銷售</span>
+        </button>
+
+        <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn flex flex-col items-center justify-center gap-1 text-pos-muted hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+          </svg>
+          <span class="text-[11px] font-medium">庫存</span>
+        </button>
+
+        <button onclick="switchTab('records')" data-tab="records" class="nav-btn flex flex-col items-center justify-center gap-1 text-pos-muted hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+          </svg>
+          <span class="text-[11px] font-medium">紀錄</span>
+        </button>
+
+        <button onclick="switchTab('report')" data-tab="report" class="nav-btn flex flex-col items-center justify-center gap-1 text-pos-muted hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <span class="text-[11px] font-medium">結算</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast 通知元件 -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 transform -translate-y-2 max-w-[90%]">
+      <div id="toast-inner" class="px-4 py-2.5 rounded-xl shadow-xl border text-sm font-medium flex items-center gap-2 whitespace-nowrap bg-pos-card border-pos-border text-white">
+        <span id="toast-icon"></span>
+        <span id="toast-msg"></span>
+      </div>
+    </div>
+
+    <!-- 通用自訂 Modal 容器 -->
+    <div id="modal-overlay" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeModalOnBackdrop(event)">
+      <div id="modal-box" class="w-full max-w-sm bg-pos-surface border border-pos-border rounded-2xl shadow-2xl overflow-hidden animate-in">
+        <!-- 動態插入 Modal 內容 -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 狀態管理與預設資料 (localStorage 持久化)
+    // =========================================================================
+    const STORAGE_KEY = 'ff48_booth_manager_v1';
+
+    const DEFAULT_CONFIG = {
+      eventName: 'FF48',
+      boothFee: 850,
+      productName: '5×5 cm 壓克力吊飾',
+      totalStock: 40,
+      productionCost: 1160,
+      unitPrice: 80
+    };
+
+    let state = {
+      config: { ...DEFAULT_CONFIG },
+      sales: [],       // { id, qty, amount, note, timestamp, isTipOnly }
+      reserved: []     // { id, qty, note, timestamp }
+    };
+
+    // 目前介面狀態
+    let currentTab = 'home';
+    let recordsFilter = 'today'; // 'today' | 'all'
+    let saleForm = {
+      qty: 1,
+      amount: 80,
+      customAmount: false,
+      isTipMode: false,
+      note: ''
+    };
+
+    // 初始化讀取資料
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.config = { ...DEFAULT_CONFIG, ...(parsed.config || {}) };
+          state.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
+          state.reserved = Array.isArray(parsed.reserved) ? parsed.reserved : [];
+        }
+      } catch (e) {
+        console.error('讀取 localStorage 失敗:', e);
+      }
+      saleForm.amount = saleForm.qty * state.config.unitPrice;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('儲存 localStorage 失敗:', e);
+        showToast('儲存失敗，瀏覽器空間可能已滿', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. 工具函式 (日期、貨幣格式化、UID)
+    // =========================================================================
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
+    }
+
+    function fmtNT(num) {
+      const n = Number(num) || 0;
+      const sign = n < 0 ? '-' : '';
+      return sign + 'NT$' + Math.abs(Math.round(n)).toLocaleString('zh-TW');
+    }
+
+    function getTodayDateString() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDateStringFromISO(iso) {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function fmtTime(iso) {
+      const d = new Date(iso);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function fmtDateTime(iso) {
+      const d = new Date(iso);
+      return `${d.getMonth() + 1}/${d.getDate()} ${fmtTime(iso)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 3. 核心計算引擎 (所有數字嚴格即時計算、防止負數)
+    // =========================================================================
+    function getMetrics() {
+      const cfg = state.config;
+      const totalStock = Math.max(0, Number(cfg.totalStock) || 0);
+      const boothFee = Math.max(0, Number(cfg.boothFee) || 0);
+      const productionCost = Math.max(0, Number(cfg.productionCost) || 0);
+      const unitPrice = Math.max(0, Number(cfg.unitPrice) || 0);
+
+      const unitCost = totalStock > 0 ? productionCost / totalStock : 0;
+      const initialTotalCost = boothFee + productionCost;
+
+      const totalSoldQty = state.sales.reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
+      const totalReservedQty = state.reserved.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+      const remainingStock = Math.max(0, totalStock - totalSoldQty - totalReservedQty);
+
+      const totalRevenue = state.sales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+
+      const todayStr = getTodayDateString();
+      const todaySales = state.sales.filter(s => getDateStringFromISO(s.timestamp) === todayStr);
+      const todaySoldQty = todaySales.reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
+      const todayRevenue = todaySales.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+
+      const unrecoveredCost = Math.max(0, initialTotalCost - totalRevenue);
+      const cashProfit = totalRevenue - initialTotalCost;
+      const remainingValue = remainingStock * unitCost;
+      const economicProfit = cashProfit + remainingValue;
+      const recoveryPercent = initialTotalCost > 0 ? Math.min(100, Math.round((totalRevenue / initialTotalCost) * 100)) : 100;
+
+      return {
+        totalStock,
+        boothFee,
+        productionCost,
+        unitPrice,
+        unitCost,
+        initialTotalCost,
+        totalSoldQty,
+        totalReservedQty,
+        remainingStock,
+        totalRevenue,
+        todaySales,
+        todaySoldQty,
+        todayRevenue,
+        unrecoveredCost,
+        cashProfit,
+        remainingValue,
+        economicProfit,
+        recoveryPercent
+      };
+    }
+
+    // =========================================================================
+    // 4. UI 通知與 Modal 控制
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const icon = document.getElementById('toast-icon');
+      const text = document.getElementById('toast-msg');
+
+      inner.className = 'px-4 py-2.5 rounded-xl shadow-2xl border text-sm font-semibold flex items-center gap-2 whitespace-nowrap ';
+      if (type === 'success') {
+        inner.className += 'bg-[#0d281f] border-pos-green/60 text-pos-green';
+        icon.innerHTML = '✓';
+      } else if (type === 'error') {
+        inner.className += 'bg-[#2a1215] border-pos-red/60 text-pos-red';
+        icon.innerHTML = '✕';
+      } else {
+        inner.className += 'bg-[#2a210d] border-pos-amber/60 text-pos-amber';
+        icon.innerHTML = '!';
+      }
+
+      text.textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2', 'pointer-events-none');
+      el.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2', 'pointer-events-none');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modal-overlay');
+      const box = document.getElementById('modal-box');
+      box.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'modal-overlay') closeModal();
+    }
+
+    // =========================================================================
+    // 5. 導覽與主渲染函式
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-pos-blue', active);
+        btn.classList.toggle('text-pos-muted', !active);
+      });
+      render();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function renderHeader() {
+      document.getElementById('header-title').textContent = `${state.config.eventName} Booth Manager`;
+      const d = new Date();
+      const days = ['日', '一', '二', '三', '四', '五', '六'];
+      document.getElementById('header-date').textContent = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} (週${days[d.getDay()]}) · ${state.config.productName}`;
+    }
+
+    function render() {
+      renderHeader();
+      const container = document.getElementById('main-content');
+      const m = getMetrics();
+
+      switch (currentTab) {
+        case 'home':
+          container.innerHTML = renderHomeTab(m);
+          break;
+        case 'sale':
+          container.innerHTML = renderSaleTab(m);
+          break;
+        case 'inventory':
+          container.innerHTML = renderInventoryTab(m);
+          break;
+        case 'records':
+          container.innerHTML = renderRecordsTab(m);
+          break;
+        case 'report':
+          container.innerHTML = renderReportTab(m);
+          break;
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === currentTab;
+        btn.classList.toggle('text-pos-blue', active);
+        btn.classList.toggle('text-pos-muted', !active);
+      });
+    }
+
+    // =========================================================================
+    // 分頁 1：首頁（儀表板）
+    // =========================================================================
+    function renderHomeTab(m) {
+      const stockColor = m.remainingStock === 0 ? 'text-pos-red' : m.remainingStock <= 5 ? 'text-pos-amber' : 'text-white';
+      const profitColor = m.cashProfit >= 0 ? 'text-pos-green' : 'text-pos-red';
+      const profitBg = m.cashProfit >= 0 ? 'border-pos-green/30 bg-pos-green/5' : 'border-pos-red/30 bg-pos-red/5';
+
+      return `
+        <!-- 剩餘庫存焦點卡 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-pos-muted font-medium">目前剩餘可販售庫存</p>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-4xl font-extrabold tabular-nums ${stockColor}">${m.remainingStock}</span>
+              <span class="text-sm text-pos-muted">/ ${m.totalStock} 個</span>
+            </div>
+            ${m.remainingStock === 0 ? `<p class="text-xs text-pos-red mt-1 font-medium">已完售！庫存為 0</p>` : m.remainingStock <= 5 ? `<p class="text-xs text-pos-amber mt-1 font-medium">庫存偏低，請留意數量</p>` : `<p class="text-xs text-pos-muted mt-1">單價 ${fmtNT(m.unitPrice)} · 單件成本 ${fmtNT(m.unitCost)}</p>`}
+          </div>
+          <button onclick="switchTab('sale')" class="px-5 py-4 rounded-xl bg-pos-blue text-white font-bold text-sm shadow-lg shadow-pos-blue/25 btn-press flex flex-col items-center justify-center gap-1">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>快速記帳</span>
+          </button>
+        </div>
+
+        <!-- 8 大核心指標卡片網格 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-pos-card border border-pos-border rounded-2xl p-3.5">
+            <p class="text-xs text-pos-muted whitespace-nowrap">累積銷售收入</p>
+            <p class="text-2xl font-bold text-pos-green tabular-nums mt-1">${fmtNT(m.totalRevenue)}</p>
+          </div>
+          <div class="bg-pos-card border border-pos-border rounded-2xl p-3.5">
+            <p class="text-xs text-pos-muted whitespace-nowrap">自留數量</p>
+            <p class="text-2xl font-bold text-pos-amber tabular-nums mt-1">${m.totalReservedQty} <span class="text-xs font-normal text-pos-muted">個</span></p>
+          </div>
+          <div class="bg-pos-card border border-pos-border rounded-2xl p-3.5">
+            <p class="text-xs text-pos-muted whitespace-nowrap">尚未回收的成本</p>
+            <p class="text-2xl font-bold ${m.unrecoveredCost > 0 ? 'text-pos-red' : 'text-pos-green'} tabular-nums mt-1">${fmtNT(m.unrecoveredCost)}</p>
+          </div>
+        </div>
+
+        <!-- 快速操作雙按鈕 -->
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="quickSellOne()" ${m.remainingStock < 1 ? 'disabled' : ''} class="py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 btn-press transition ${m.remainingStock < 1 ? 'bg-pos-card border border-pos-border text-pos-muted opacity-60' : 'bg-pos-green text-[#042f2e] shadow-lg shadow-pos-green/15'}">
+            <span>＋ 快速 +1 銷售</span>
+          </button>
+          <button onclick="confirmUndoLastSale()" class="py-3.5 rounded-2xl bg-pos-card border border-pos-border text-white font-bold text-sm flex items-center justify-center gap-1.5 hover:border-pos-muted btn-press transition">
+            <span>↩ 復原上一筆</span>
+          </button>
+        </div>
+
+        <!-- 實際現金盈虧大卡 -->
+        <div class="border ${profitBg} rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-pos-muted">目前實際盈虧（現金損益）</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-pos-surface border border-pos-border text-pos-muted">
+              總成本 ${fmtNT(m.initialTotalCost)}
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-3xl font-extrabold tabular-nums ${profitColor}">${m.cashProfit >= 0 ? '+' : ''}${fmtNT(m.cashProfit)}</span>
+            <span class="text-xs font-semibold ${profitColor}">${m.cashProfit >= 0 ? '已回本獲利' : '尚未回本'}</span>
+          </div>
+
+          <!-- 回本進度條 -->
+          <div class="mt-3.5">
+            <div class="flex justify-between text-xs text-pos-muted mb-1.5">
+              <span>回本進度</span>
+              <span class="tabular-nums font-medium text-white">${m.recoveryPercent}%</span>
+            </div>
+            <div class="w-full h-2.5 bg-pos-bg rounded-full overflow-hidden border border-pos-border">
+              <div class="h-full transition-all duration-300 ${m.recoveryPercent >= 100 ? 'bg-pos-green' : 'bg-pos-blue'}" style="width: ${m.recoveryPercent}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 補充經濟損益提示 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-3.5 flex items-center justify-between text-xs">
+          <div>
+            <p class="text-pos-muted">剩餘商品成本價值</p>
+            <p class="text-sm font-bold text-pos-amber tabular-nums mt-0.5">${fmtNT(m.remainingValue)}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-pos-muted">整體經濟損益（含庫存）</p>
+            <p class="text-sm font-bold tabular-nums mt-0.5 ${m.economicProfit >= 0 ? 'text-pos-green' : 'text-pos-red'}">${m.economicProfit >= 0 ? '+' : ''}${fmtNT(m.economicProfit)}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 分頁 2：銷售（快速操作介面）
+    // =========================================================================
+    function renderSaleTab(m) {
+      const latest3 = [...m.todaySales].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 3);
+      const disabledOne = m.remainingStock < 1;
+
+      return `
+        <!-- 頂部庫存狀態列 -->
+        <div class="flex items-center justify-between bg-pos-card border border-pos-border rounded-xl px-4 py-2.5 text-sm">
+          <span class="text-pos-muted">剩餘可售 <strong class="text-lg tabular-nums ${m.remainingStock > 0 ? 'text-white' : 'text-pos-red'}">${m.remainingStock}</strong> 個</span>
+          <span class="text-pos-muted">單價 <strong class="text-pos-green tabular-nums">${fmtNT(m.unitPrice)}</strong></span>
+        </div>
+
+        <!-- 超大 +1 一鍵快速記帳按鈕 -->
+        <button onclick="quickSellOne()" ${disabledOne ? 'disabled' : ''} class="w-full py-6 rounded-2xl font-extrabold text-xl flex flex-col items-center justify-center gap-1 shadow-xl transition btn-press ${disabledOne ? 'bg-pos-card border border-pos-border text-pos-muted opacity-60 cursor-not-allowed' : 'bg-pos-green text-[#042f2e] shadow-pos-green/20 hover:brightness-105'}">
+          <span>+1 個（${fmtNT(m.unitPrice)}）</span>
+          <span class="text-xs font-semibold opacity-80">${disabledOne ? '庫存已售完，無法記錄' : '點擊立即記帳'}</span>
+        </button>
+
+        <!-- 自訂數量與金額區塊 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">多筆 / 自訂金額記帳</h2>
+            <button onclick="toggleTipMode()" class="text-xs px-2.5 py-1 rounded-lg border transition btn-press ${saleForm.isTipMode ? 'bg-pos-amber/20 border-pos-amber text-pos-amber font-semibold' : 'bg-pos-surface border-pos-border text-pos-muted'}">
+              ${saleForm.isTipMode ? '✓ 小費/贊助模式' : '小費/贊助模式'}
+            </button>
+          </div>
+
+          <!-- 快速數量選擇 -->
+          ${!saleForm.isTipMode ? `
+            <div class="grid grid-cols-4 gap-2">
+              ${[1, 2, 3, 5].map(n => `
+                <button onclick="setSaleQty(${n})" class="py-2.5 rounded-xl text-sm font-bold border transition btn-press ${saleForm.qty === n ? 'bg-pos-blue border-pos-blue text-white' : 'bg-pos-surface border-pos-border text-white hover:border-pos-muted'}">+${n}</button>
+              `).join('')}
+            </div>
+
+            <!-- 數量加減器 -->
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-sm text-pos-muted shrink-0">售出數量</span>
+              <div class="flex items-center gap-2">
+                <button onclick="adjustSaleQty(-1)" class="w-11 h-11 rounded-xl bg-pos-surface border border-pos-border text-xl font-bold text-white btn-press">−</button>
+                <input type="number" min="0" max="${m.remainingStock}" value="${saleForm.qty}" onchange="setSaleQty(this.value)" class="w-20 h-11 text-center text-xl font-bold bg-pos-bg border border-pos-border rounded-xl text-white tabular-nums focus:outline-none focus:border-pos-blue" />
+                <button onclick="adjustSaleQty(1)" class="w-11 h-11 rounded-xl bg-pos-surface border border-pos-border text-xl font-bold text-white btn-press">+</button>
+              </div>
+            </div>
+          ` : `
+            <div class="p-3 rounded-xl bg-pos-amber/10 border border-pos-amber/30 text-xs text-pos-amber">
+              小費/贊助模式：售出數量計為 <strong>0</strong>，不扣除商品庫存，金額直接計入收入。
+            </div>
+          `}
+
+          <!-- 實收金額欄位 -->
+          <div class="flex items-center justify-between gap-3">
+            <label class="text-sm text-pos-muted shrink-0">實收金額 (NT$)</label>
+            <input id="sale-amount-input" type="number" min="0" value="${saleForm.amount}" oninput="onSaleAmountInput(this.value)" class="w-36 h-11 px-3 text-right text-xl font-bold bg-pos-bg border border-pos-border rounded-xl text-pos-green tabular-nums focus:outline-none focus:border-pos-green" />
+          </div>
+
+          <!-- 備註欄位 -->
+          <div>
+            <input id="sale-note-input" type="text" placeholder="備註（選填，例如：朋友價、小費、找零）" value="${escapeHtml(saleForm.note)}" oninput="saleForm.note = this.value" class="w-full h-11 px-3 text-sm bg-pos-bg border border-pos-border rounded-xl text-white placeholder-pos-muted/60 focus:outline-none focus:border-pos-blue" />
+          </div>
+
+          <!-- 確認按鈕 -->
+          <button onclick="submitCustomSale()" class="w-full py-3.5 rounded-xl bg-pos-blue text-white font-bold text-base shadow-lg shadow-pos-blue/20 btn-press">
+            確認記錄銷售 (${fmtNT(saleForm.amount)})
+          </button>
+        </div>
+
+        <!-- 今日最新 3 筆銷售 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold text-pos-muted uppercase tracking-wider">今日最新 3 筆</h3>
+            <button onclick="switchTab('records')" class="text-xs text-pos-blue font-medium">查看全部 →</button>
+          </div>
+          ${latest3.length === 0 ? `
+            <p class="text-xs text-pos-muted text-center py-4">今日尚無銷售紀錄</p>
+          ` : `
+            <div class="space-y-2">
+              ${latest3.map(s => `
+                <div class="flex items-center justify-between py-2 border-b border-pos-border/60 last:border-0">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-semibold text-white">${s.qty === 0 ? '小費 / 贊助' : `售出 ${s.qty} 個`}</span>
+                      ${s.note ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-pos-surface text-pos-muted">${escapeHtml(s.note)}</span>` : ''}
+                    </div>
+                    <p class="text-[11px] text-pos-muted tabular-nums mt-0.5">${fmtTime(s.timestamp)}</p>
+                  </div>
+                  <span class="text-sm font-bold text-pos-green tabular-nums">${fmtNT(s.amount)}</span>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // 銷售操作邏輯
+    function quickSellOne() {
+      const m = getMetrics();
+      if (m.remainingStock < 1) {
+        showToast('庫存不足，無法記錄！', 'error');
+        return;
+      }
+      state.sales.push({
+        id: generateId(),
+        qty: 1,
+        amount: m.unitPrice,
+        note: '',
+        timestamp: new Date().toISOString(),
+        isTipOnly: false
+      });
+      saveState();
+      showToast(`已記錄 +1 個 (${fmtNT(m.unitPrice)})`, 'success');
+      render();
+    }
+
+    function setSaleQty(val) {
+      const m = getMetrics();
+      let q = parseInt(val, 10);
+      if (isNaN(q) || q < 0) q = 0;
+      if (q > m.remainingStock) {
+        q = m.remainingStock;
+        showToast(`已達剩餘庫存上限 (${m.remainingStock} 個)`, 'warn');
+      }
+      saleForm.qty = q;
+      saleForm.amount = q * m.unitPrice;
+      saleForm.customAmount = false;
+      render();
+    }
+
+    function adjustSaleQty(delta) {
+      setSaleQty(saleForm.qty + delta);
+    }
+
+    function toggleTipMode() {
+      saleForm.isTipMode = !saleForm.isTipMode;
+      if (saleForm.isTipMode) {
+        saleForm.qty = 0;
+        saleForm.amount = 20;
+      } else {
+        const m = getMetrics();
+        saleForm.qty = m.remainingStock > 0 ? 1 : 0;
+        saleForm.amount = saleForm.qty * m.unitPrice;
+      }
+      render();
+    }
+
+    function onSaleAmountInput(val) {
+      const num = parseFloat(val);
+      saleForm.amount = isNaN(num) || num < 0 ? 0 : num;
+      saleForm.customAmount = true;
+    }
+
+    function submitCustomSale() {
+      const m = getMetrics();
+      const amount = Number(saleForm.amount) || 0;
+      const qty = saleForm.isTipMode ? 0 : Number(saleForm.qty) || 0;
+
+      if (amount < 0) {
+        showToast('金額不能為負數', 'error');
+        return;
+      }
+      if (saleForm.isTipMode) {
+        if (amount <= 0) {
+          showToast('小費/贊助金額必須大於 0', 'error');
+          return;
+        }
+      } else {
+        if (qty <= 0) {
+          showToast('請輸入大於 0 的售出數量', 'error');
+          return;
+        }
+        if (qty > m.remainingStock) {
+          showToast(`庫存不足！目前僅剩 ${m.remainingStock} 個`, 'error');
+          return;
+        }
+      }
+
+      state.sales.push({
+        id: generateId(),
+        qty,
+        amount,
+        note: (saleForm.note || '').trim(),
+        timestamp: new Date().toISOString(),
+        isTipOnly: saleForm.isTipMode
+      });
+      saveState();
+      showToast(saleForm.isTipMode ? `已記錄小費 ${fmtNT(amount)}` : `已記錄 ${qty} 個 (${fmtNT(amount)})`, 'success');
+
+      // 重置表單
+      saleForm.isTipMode = false;
+      saleForm.note = '';
+      const newM = getMetrics();
+      saleForm.qty = newM.remainingStock > 0 ? 1 : 0;
+      saleForm.amount = saleForm.qty * newM.unitPrice;
+      render();
+    }
+
+    // 復原（刪除）最近一筆銷售紀錄
+    function confirmUndoLastSale() {
+      if (state.sales.length === 0) {
+        showToast('目前沒有可復原的銷售紀錄', 'warn');
+        return;
+      }
+      const sorted = [...state.sales].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const last = sorted[0];
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-white">復原上一筆銷售？</h3>
+          <p class="text-sm text-pos-muted leading-relaxed">
+            確定要撤銷最近一筆紀錄嗎？<br/>
+            時間：<span class="text-white tabular-nums">${fmtDateTime(last.timestamp)}</span><br/>
+            內容：<strong class="text-white">${last.qty === 0 ? '小費/贊助' : `${last.qty} 個`}</strong> · <strong class="text-pos-green">${fmtNT(last.amount)}</strong>
+          </p>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">取消</button>
+            <button onclick="deleteSale('${last.id}')" class="flex-1 py-2.5 rounded-xl bg-pos-red text-white text-sm font-bold">確定復原</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function deleteSale(id) {
+      const idx = state.sales.findIndex(s => s.id === id);
+      if (idx === -1) {
+        closeModal();
+        showToast('找不到該筆紀錄', 'error');
+        return;
+      }
+      const removed = state.sales.splice(idx, 1)[0];
+      saveState();
+      closeModal();
+      showToast(`已復原紀錄 (${removed.qty === 0 ? '小費' : removed.qty + ' 個'} / ${fmtNT(removed.amount)})`, 'success');
+      render();
+    }
+
+    // =========================================================================
+    // 分頁 3：庫存（自留商品管理與活動設定）
+    // =========================================================================
+    function renderInventoryTab(m) {
+      const sortedReserved = [...state.reserved].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      return `
+        <!-- 庫存總覽卡片 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-white">庫存狀態總覽</h2>
+            <span class="text-xs text-pos-muted">單件成本 ${fmtNT(m.unitCost)}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-pos-surface border border-pos-border rounded-xl p-2.5">
+              <p class="text-[11px] text-pos-muted">原始製作</p>
+              <p class="text-xl font-bold text-white tabular-nums mt-0.5">${m.totalStock}</p>
+            </div>
+            <div class="bg-pos-surface border border-pos-border rounded-xl p-2.5">
+              <p class="text-[11px] text-pos-muted">已售出</p>
+              <p class="text-xl font-bold text-pos-green tabular-nums mt-0.5">${m.totalSoldQty}</p>
+            </div>
+            <div class="bg-pos-surface border border-pos-border rounded-xl p-2.5">
+              <p class="text-[11px] text-pos-muted">已自留</p>
+              <p class="text-xl font-bold text-pos-amber tabular-nums mt-0.5">${m.totalReservedQty}</p>
+            </div>
+          </div>
+          <div class="mt-3 pt-3 border-t border-pos-border/60 flex items-center justify-between text-sm">
+            <span class="text-pos-muted">剩餘可販售庫存</span>
+            <span class="font-extrabold text-xl tabular-nums ${m.remainingStock > 0 ? 'text-white' : 'text-pos-red'}">${m.remainingStock} 個</span>
+          </div>
+        </div>
+
+        <!-- 自留商品登記表單 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-pos-amber">自留商品登記</h2>
+            <span class="text-[11px] text-pos-muted">不計入收入，僅扣除庫存</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-[11px] text-pos-muted block mb-1">自留數量</label>
+              <input id="inv-res-qty" type="number" min="1" max="${m.remainingStock}" value="${m.remainingStock > 0 ? 1 : 0}" class="w-full h-10 px-2 text-center text-base font-bold bg-pos-bg border border-pos-border rounded-xl text-pos-amber tabular-nums focus:outline-none focus:border-pos-amber" />
+            </div>
+            <div class="col-span-2">
+              <label class="text-[11px] text-pos-muted block mb-1">備註（選填）</label>
+              <input id="inv-res-note" type="text" placeholder="例如：工作人員留念" class="w-full h-10 px-3 text-sm bg-pos-bg border border-pos-border rounded-xl text-white placeholder-pos-muted/60 focus:outline-none focus:border-pos-amber" />
+            </div>
+          </div>
+          <button onclick="addReservedFromInventory()" ${m.remainingStock < 1 ? 'disabled' : ''} class="w-full py-3 rounded-xl font-bold text-sm btn-press transition ${m.remainingStock < 1 ? 'bg-pos-surface border border-pos-border text-pos-muted opacity-60' : 'bg-pos-amber text-[#1c1917]'}">
+            ${m.remainingStock < 1 ? '目前無可自留庫存' : '確認登記自留'}
+          </button>
+        </div>
+
+        <!-- 自留紀錄列表 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-white">自留紀錄明細 (${sortedReserved.length})</h3>
+          </div>
+          ${sortedReserved.length === 0 ? `
+            <p class="text-xs text-pos-muted text-center py-6">目前尚無自留登記紀錄</p>
+          ` : `
+            <div class="space-y-2.5">
+              ${sortedReserved.map(r => `
+                <div class="bg-pos-surface border border-pos-border rounded-xl p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-pos-amber tabular-nums">自留 ${r.qty} 個</span>
+                      ${r.note ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-pos-card text-pos-muted">${escapeHtml(r.note)}</span>` : ''}
+                    </div>
+                    <p class="text-[11px] text-pos-muted tabular-nums mt-0.5">${fmtDateTime(r.timestamp)}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openEditReservedModal('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-pos-card border border-pos-border text-xs text-white hover:border-pos-blue btn-press">修改</button>
+                    <button onclick="confirmDeleteReserved('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-pos-card border border-pos-border text-xs text-pos-red hover:border-pos-red btn-press">取消</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function addReservedFromInventory() {
+      const m = getMetrics();
+      const qty = parseInt(document.getElementById('inv-res-qty').value, 10);
+      const note = (document.getElementById('inv-res-note').value || '').trim();
+      if (isNaN(qty) || qty <= 0) {
+        showToast('請輸入大於 0 的自留數量', 'error');
+        return;
+      }
+      if (qty > m.remainingStock) {
+        showToast(`庫存不足！目前僅剩 ${m.remainingStock} 個`, 'error');
+        return;
+      }
+      state.reserved.push({
+        id: generateId(),
+        qty,
+        note,
+        timestamp: new Date().toISOString()
+      });
+      saveState();
+      showToast(`已登記自留 ${qty} 個`, 'success');
+      render();
+    }
+
+    function openEditReservedModal(id) {
+      const r = state.reserved.find(x => x.id === id);
+      if (!r) return;
+      const m = getMetrics();
+      const maxQty = m.remainingStock + r.qty;
+      openModal(`
+        <div class="p-4 border-b border-pos-border flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">修改自留紀錄</h3>
+          <button onclick="closeModal()" class="text-pos-muted hover:text-white text-xl leading-none">&times;</button>
+        </div>
+        <div class="p-4 space-y-3">
+          <div>
+            <label class="text-xs text-pos-muted block mb-1">自留數量 (最多 ${maxQty} 個)</label>
+            <input id="edit-res-qty" type="number" min="1" max="${maxQty}" value="${r.qty}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-pos-amber font-bold text-sm tabular-nums focus:outline-none focus:border-pos-amber" />
+          </div>
+          <div>
+            <label class="text-xs text-pos-muted block mb-1">備註</label>
+            <input id="edit-res-note" type="text" value="${escapeHtml(r.note)}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm focus:outline-none focus:border-pos-amber" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">取消</button>
+            <button onclick="saveEditReserved('${r.id}')" class="flex-1 py-2.5 rounded-xl bg-pos-amber text-[#1c1917] text-sm font-bold">儲存修改</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveEditReserved(id) {
+      const r = state.reserved.find(x => x.id === id);
+      if (!r) return;
+      const m = getMetrics();
+      const maxQty = m.remainingStock + r.qty;
+      const newQty = parseInt(document.getElementById('edit-res-qty').value, 10);
+      const newNote = (document.getElementById('edit-res-note').value || '').trim();
+      if (isNaN(newQty) || newQty <= 0) {
+        showToast('自留數量必須大於 0', 'error');
+        return;
+      }
+      if (newQty > maxQty) {
+        showToast(`數量不可超過可用庫存 (${maxQty} 個)`, 'error');
+        return;
+      }
+      r.qty = newQty;
+      r.note = newNote;
+      saveState();
+      closeModal();
+      showToast('已更新自留紀錄', 'success');
+      render();
+    }
+
+    function confirmDeleteReserved(id) {
+      const r = state.reserved.find(x => x.id === id);
+      if (!r) return;
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-white">取消這筆自留紀錄？</h3>
+          <p class="text-sm text-pos-muted leading-relaxed">
+            取消後，<strong class="text-white">${r.qty} 個</strong> 將會加回剩餘可販售庫存。
+          </p>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">保留</button>
+            <button onclick="deleteReserved('${r.id}')" class="flex-1 py-2.5 rounded-xl bg-pos-red text-white text-sm font-bold">確定取消</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function deleteReserved(id) {
+      state.reserved = state.reserved.filter(x => x.id !== id);
+      saveState();
+      closeModal();
+      showToast('已取消自留並歸還庫存', 'success');
+      render();
+    }
+
+    // =========================================================================
+    // 分頁 4：紀錄（交易紀錄列表、篩選、修改、刪除）
+    // =========================================================================
+    function renderRecordsTab(m) {
+      const todayStr = getTodayDateString();
+      const baseList = recordsFilter === 'today'
+        ? state.sales.filter(s => getDateStringFromISO(s.timestamp) === todayStr)
+        : state.sales;
+
+      // 依時間正序計算當日/累積收入
+      const chronological = [...baseList].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      const dayRunningTotals = {};
+      const runningMap = {};
+      chronological.forEach(s => {
+        const dKey = getDateStringFromISO(s.timestamp);
+        dayRunningTotals[dKey] = (dayRunningTotals[dKey] || 0) + (Number(s.amount) || 0);
+        runningMap[s.id] = dayRunningTotals[dKey];
+      });
+
+      const list = [...chronological].reverse();
+      const sumQty = list.reduce((acc, s) => acc + (Number(s.qty) || 0), 0);
+      const sumAmt = list.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+
+      return `
+        <!-- 篩選切換列 -->
+        <div class="grid grid-cols-2 gap-2 bg-pos-card border border-pos-border rounded-2xl p-1.5">
+          <button onclick="setRecordsFilter('today')" class="py-2 rounded-xl text-xs font-bold transition ${recordsFilter === 'today' ? 'bg-pos-blue text-white' : 'text-pos-muted hover:text-white'}">今日銷售紀錄</button>
+          <button onclick="setRecordsFilter('all')" class="py-2 rounded-xl text-xs font-bold transition ${recordsFilter === 'all' ? 'bg-pos-blue text-white' : 'text-pos-muted hover:text-white'}">所有交易紀錄</button>
+        </div>
+
+        <!-- 列表摘要 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
+          <span class="text-pos-muted">共 <strong class="text-white tabular-nums">${list.length}</strong> 筆 · 售出 <strong class="text-white tabular-nums">${sumQty}</strong> 個</span>
+          <span class="text-pos-muted">合計 <strong class="text-pos-green text-sm tabular-nums">${fmtNT(sumAmt)}</strong></span>
+        </div>
+
+        <!-- 交易明細清單 -->
+        ${list.length === 0 ? `
+          <div class="bg-pos-card border border-pos-border rounded-2xl p-8 text-center">
+            <p class="text-sm text-pos-muted">${recordsFilter === 'today' ? '今日尚無交易紀錄' : '目前尚無任何交易紀錄'}</p>
+          </div>
+        ` : `
+          <div class="space-y-2.5">
+            ${list.map(s => `
+              <div class="bg-pos-card border border-pos-border rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-white">${s.qty === 0 ? '小費 / 贊助' : `購買 ${s.qty} 個`}</span>
+                      ${s.note ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-pos-surface border border-pos-border text-pos-muted">${escapeHtml(s.note)}</span>` : ''}
+                    </div>
+                    <p class="text-[11px] text-pos-muted tabular-nums mt-0.5">${fmtDateTime(s.timestamp)}</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-base font-extrabold text-pos-green tabular-nums">${fmtNT(s.amount)}</p>
+                    <p class="text-[10px] text-pos-muted tabular-nums">當日累積 ${fmtNT(runningMap[s.id])}</p>
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-pos-border/60">
+                  <button onclick="openEditSaleModal('${s.id}')" class="px-3 py-1 rounded-lg bg-pos-surface border border-pos-border text-xs text-white hover:border-pos-blue btn-press">修改</button>
+                  <button onclick="confirmDeleteSale('${s.id}')" class="px-3 py-1 rounded-lg bg-pos-surface border border-pos-border text-xs text-pos-red hover:border-pos-red btn-press">刪除</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function setRecordsFilter(filter) {
+      recordsFilter = filter;
+      render();
+    }
+
+    function openEditSaleModal(id) {
+      const s = state.sales.find(x => x.id === id);
+      if (!s) return;
+      const m = getMetrics();
+      const maxQty = m.remainingStock + s.qty;
+      openModal(`
+        <div class="p-4 border-b border-pos-border flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">修改銷售紀錄</h3>
+          <button onclick="closeModal()" class="text-pos-muted hover:text-white text-xl leading-none">&times;</button>
+        </div>
+        <div class="p-4 space-y-3">
+          <div>
+            <label class="text-xs text-pos-muted block mb-1">購買數量 (小費填 0，最多 ${maxQty})</label>
+            <input id="edit-sale-qty" type="number" min="0" max="${maxQty}" value="${s.qty}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white font-bold text-sm tabular-nums focus:outline-none focus:border-pos-blue" />
+          </div>
+          <div>
+            <label class="text-xs text-pos-muted block mb-1">實收金額 (NT$)</label>
+            <input id="edit-sale-amount" type="number" min="0" value="${s.amount}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-pos-green font-bold text-sm tabular-nums focus:outline-none focus:border-pos-green" />
+          </div>
+          <div>
+            <label class="text-xs text-pos-muted block mb-1">備註</label>
+            <input id="edit-sale-note" type="text" value="${escapeHtml(s.note)}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm focus:outline-none focus:border-pos-blue" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">取消</button>
+            <button onclick="saveEditSale('${s.id}')" class="flex-1 py-2.5 rounded-xl bg-pos-blue text-white text-sm font-bold">儲存修改</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveEditSale(id) {
+      const s = state.sales.find(x => x.id === id);
+      if (!s) return;
+      const m = getMetrics();
+      const maxQty = m.remainingStock + s.qty;
+      const newQty = parseInt(document.getElementById('edit-sale-qty').value, 10);
+      const newAmount = parseFloat(document.getElementById('edit-sale-amount').value);
+      const newNote = (document.getElementById('edit-sale-note').value || '').trim();
+
+      if (isNaN(newQty) || newQty < 0 || newQty > maxQty) {
+        showToast(`數量必須介於 0 到 ${maxQty} 之間`, 'error');
+        return;
+      }
+      if (isNaN(newAmount) || newAmount < 0) {
+        showToast('金額不能為負數', 'error');
+        return;
+      }
+      s.qty = newQty;
+      s.amount = newAmount;
+      s.note = newNote;
+      s.isTipOnly = newQty === 0;
+      saveState();
+      closeModal();
+      showToast('已更新交易紀錄', 'success');
+      render();
+    }
+
+    function confirmDeleteSale(id) {
+      const s = state.sales.find(x => x.id === id);
+      if (!s) return;
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-white">刪除這筆銷售紀錄？</h3>
+          <p class="text-sm text-pos-muted leading-relaxed">
+            時間：<span class="text-white tabular-nums">${fmtDateTime(s.timestamp)}</span><br/>
+            內容：<strong class="text-white">${s.qty === 0 ? '小費/贊助' : `${s.qty} 個`}</strong> · <strong class="text-pos-green">${fmtNT(s.amount)}</strong>
+          </p>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">取消</button>
+            <button onclick="deleteSale('${s.id}')" class="flex-1 py-2.5 rounded-xl bg-pos-red text-white text-sm font-bold">確定刪除</button>
+          </div>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 分頁 5：結算（最終報表與 CSV 匯出）
+    // =========================================================================
+    function renderReportTab(m) {
+      const cashColor = m.cashProfit >= 0 ? 'text-pos-green' : 'text-pos-red';
+      const econColor = m.economicProfit >= 0 ? 'text-pos-green' : 'text-pos-red';
+
+      return `
+        <!-- 結算摘要標題卡 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-white">${escapeHtml(state.config.eventName)} 結算報表</h2>
+              <p class="text-xs text-pos-muted mt-0.5">${escapeHtml(state.config.productName)}</p>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded-full font-bold ${m.cashProfit >= 0 ? 'bg-pos-green/15 text-pos-green' : 'bg-pos-red/15 text-pos-red'}">
+              ${m.cashProfit >= 0 ? '已回本' : '尚未回本'}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-pos-border/60">
+            <div class="bg-pos-surface rounded-xl p-3">
+              <p class="text-[11px] text-pos-muted">最終現金盈虧</p>
+              <p class="text-xl font-extrabold tabular-nums mt-0.5 ${cashColor}">${m.cashProfit >= 0 ? '+' : ''}${fmtNT(m.cashProfit)}</p>
+            </div>
+            <div class="bg-pos-surface rounded-xl p-3">
+              <p class="text-[11px] text-pos-muted">整體經濟損益</p>
+              <p class="text-xl font-extrabold tabular-nums mt-0.5 ${econColor}">${m.economicProfit >= 0 ? '+' : ''}${fmtNT(m.economicProfit)}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 數量結算明細 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4 space-y-2.5 text-sm">
+          <h3 class="text-xs font-bold text-pos-muted uppercase tracking-wider mb-1">商品數量結算</h3>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">原始製作數量</span>
+            <span class="text-white font-semibold tabular-nums">${m.totalStock} 個</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">實際售出數量</span>
+            <span class="text-pos-green font-semibold tabular-nums">${m.totalSoldQty} 個</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">自留數量</span>
+            <span class="text-pos-amber font-semibold tabular-nums">${m.totalReservedQty} 個</span>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-pos-border/60">
+            <span class="text-white font-medium">剩餘庫存</span>
+            <span class="text-white font-bold tabular-nums">${m.remainingStock} 個</span>
+          </div>
+        </div>
+
+        <!-- 財務損益明細 -->
+        <div class="bg-pos-card border border-pos-border rounded-2xl p-4 space-y-2.5 text-sm">
+          <h3 class="text-xs font-bold text-pos-muted uppercase tracking-wider mb-1">收入與成本明細</h3>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">總銷售收入</span>
+            <span class="text-pos-green font-bold tabular-nums">${fmtNT(m.totalRevenue)}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">攤位成本</span>
+            <span class="text-white tabular-nums">${fmtNT(m.boothFee)}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">商品製作成本</span>
+            <span class="text-white tabular-nums">${fmtNT(m.productionCost)}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-pos-muted">初始總成本</span>
+            <span class="text-pos-red font-semibold tabular-nums">${fmtNT(m.initialTotalCost)}</span>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-pos-border/60">
+            <span class="text-pos-muted">商品剩餘價值</span>
+            <span class="text-pos-amber font-bold tabular-nums">${fmtNT(m.remainingValue)}</span>
+          </div>
+        </div>
+
+        <!-- 匯出與資料管理 -->
+        <div class="space-y-2.5">
+          <button onclick="exportCSV()" class="w-full py-3.5 rounded-2xl bg-pos-blue text-white font-bold text-sm shadow-lg shadow-pos-blue/20 btn-press">
+            匯出 CSV 結算報表
+          </button>
+          <button onclick="openResetModal()" class="w-full py-3 rounded-2xl bg-pos-card border border-pos-red/40 text-pos-red font-semibold text-sm btn-press">
+            重設所有活動資料
+          </button>
+        </div>
+      `;
+    }
+
+    function exportCSV() {
+      const m = getMetrics();
+      const rows = [
+        ['FF48 Booth Manager 結算報表'],
+        ['活動名稱', state.config.eventName],
+        ['商品名稱', state.config.productName],
+        ['原始製作數量', m.totalStock],
+        ['實際售出數量', m.totalSoldQty],
+        ['自留數量', m.totalReservedQty],
+        ['剩餘庫存', m.remainingStock],
+        ['總銷售收入(NT$)', m.totalRevenue],
+        ['攤位成本(NT$)', m.boothFee],
+        ['商品製作成本(NT$)', m.productionCost],
+        ['初始總成本(NT$)', m.initialTotalCost],
+        ['最終現金盈虧(NT$)', m.cashProfit],
+        ['商品剩餘價值(NT$)', Math.round(m.remainingValue)],
+        ['整體經濟損益(NT$)', Math.round(m.economicProfit)],
+        [],
+        ['--- 交易明細 ---'],
+        ['時間', '數量', '金額(NT$)', '備註']
+      ];
+      state.sales.forEach(s => {
+        rows.push([fmtDateTime(s.timestamp), s.qty, s.amount, s.note || '']);
+      });
+      rows.push([], ['--- 自留明細 ---'], ['時間', '數量', '備註']);
+      state.reserved.forEach(r => {
+        rows.push([fmtDateTime(r.timestamp), r.qty, r.note || '']);
+      });
+
+      const csvContent = '\uFEFF' + rows.map(row =>
+        row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
+      ).join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.config.eventName}_結算報表_${getTodayDateString()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV 報表已匯出', 'success');
+    }
+
+    function openResetModal() {
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-base font-bold text-pos-red">確定重設所有資料？</h3>
+          <p class="text-sm text-pos-muted leading-relaxed">
+            此操作將清除所有銷售紀錄、自留紀錄，並將活動設定還原為預設值（FF48 / 40 個 / NT$2,010），無法復原。
+          </p>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">取消</button>
+            <button onclick="resetAllData()" class="flex-1 py-2.5 rounded-xl bg-pos-red text-white text-sm font-bold">確定重設</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function resetAllData() {
+      state = {
+        config: { ...DEFAULT_CONFIG },
+        sales: [],
+        reserved: []
+      };
+      saleForm = {
+        qty: 1,
+        amount: DEFAULT_CONFIG.unitPrice,
+        customAmount: false,
+        isTipMode: false,
+        note: ''
+      };
+      saveState();
+      closeModal();
+      showToast('已重設所有資料', 'success');
+      switchTab('home');
+    }
+
+    // =========================================================================
+    // 6. 活動與商品參數設定 Modal（含精簡自留登記入口）
+    // =========================================================================
+    function openSettingsModal() {
+      const cfg = state.config;
+      const m = getMetrics();
+      const minStock = m.totalSoldQty + m.totalReservedQty;
+
+      openModal(`
+        <div class="p-4 border-b border-pos-border flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">活動設定與自留登記</h3>
+          <button onclick="closeModal()" class="text-pos-muted hover:text-white text-xl leading-none">&times;</button>
+        </div>
+        <div class="p-4 space-y-4 max-h-[75vh] overflow-y-auto">
+          <!-- 精簡版自留登記區塊 -->
+          <div class="p-3.5 rounded-xl bg-pos-card border border-pos-border space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-pos-amber">自留商品登記</span>
+              <span class="text-[11px] text-pos-muted tabular-nums">可售 ${m.remainingStock} / 已自留 ${m.totalReservedQty}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="modal-res-qty" type="number" min="1" max="${m.remainingStock}" value="${m.remainingStock > 0 ? 1 : 0}" class="w-16 h-9 text-center text-sm font-bold bg-pos-bg border border-pos-border rounded-lg text-pos-amber tabular-nums focus:outline-none focus:border-pos-amber" />
+              <input id="modal-res-note" type="text" placeholder="備註（選填）" class="flex-1 h-9 px-2.5 text-xs bg-pos-bg border border-pos-border rounded-lg text-white focus:outline-none focus:border-pos-amber" />
+              <button onclick="addReservedFromModal()" ${m.remainingStock < 1 ? 'disabled' : ''} class="px-3 h-9 rounded-lg text-xs font-bold shrink-0 ${m.remainingStock < 1 ? 'bg-pos-surface text-pos-muted' : 'bg-pos-amber text-[#1c1917]'}">登記</button>
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-1 border-t border-pos-border/60">
+            <div>
+              <label class="text-xs text-pos-muted block mb-1">活動名稱</label>
+              <input id="cfg-event" type="text" value="${escapeHtml(cfg.eventName)}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm focus:outline-none focus:border-pos-blue" />
+            </div>
+            <div>
+              <label class="text-xs text-pos-muted block mb-1">商品名稱</label>
+              <input id="cfg-product" type="text" value="${escapeHtml(cfg.productName)}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm focus:outline-none focus:border-pos-blue" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-pos-muted block mb-1">攤位費 (NT$)</label>
+                <input id="cfg-booth" type="number" min="0" value="${cfg.boothFee}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm tabular-nums focus:outline-none focus:border-pos-blue" />
+              </div>
+              <div>
+                <label class="text-xs text-pos-muted block mb-1">製作總成本 (NT$)</label>
+                <input id="cfg-cost" type="number" min="0" value="${cfg.productionCost}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm tabular-nums focus:outline-none focus:border-pos-blue" />
+              </div>
+              <div>
+                <label class="text-xs text-pos-muted block mb-1">製作數量 (最少 ${minStock})</label>
+                <input id="cfg-stock" type="number" min="${minStock}" value="${cfg.totalStock}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-white text-sm tabular-nums focus:outline-none focus:border-pos-blue" />
+              </div>
+              <div>
+                <label class="text-xs text-pos-muted block mb-1">單個售價 (NT$)</label>
+                <input id="cfg-price" type="number" min="0" value="${cfg.unitPrice}" class="w-full h-10 px-3 bg-pos-bg border border-pos-border rounded-xl text-pos-green font-bold text-sm tabular-nums focus:outline-none focus:border-pos-green" />
+              </div>
+            </div>
+            <p class="text-[11px] text-pos-muted">※ 單個製作成本與初始總成本會自動依輸入數值重新計算。</p>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-pos-card border border-pos-border text-sm text-white font-medium">取消</button>
+            <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-pos-blue text-white text-sm font-bold">儲存設定</button>
+          </div>
+
+          <button onclick="openResetModal()" class="w-full py-2.5 rounded-xl bg-pos-card border border-pos-red/40 text-pos-red text-xs font-semibold">重設所有資料</button>
+        </div>
+      `);
+    }
+
+    function addReservedFromModal() {
+      const m = getMetrics();
+      const qty = parseInt(document.getElementById('modal-res-qty').value, 10);
+      const note = (document.getElementById('modal-res-note').value || '').trim();
+      if (isNaN(qty) || qty <= 0) {
+        showToast('請輸入大於 0 的自留數量', 'error');
+        return;
+      }
+      if (qty > m.remainingStock) {
+        showToast(`庫存不足！目前僅剩 ${m.remainingStock} 個`, 'error');
+        return;
+      }
+      state.reserved.push({
+        id: generateId(),
+        qty,
+        note,
+        timestamp: new Date().toISOString()
+      });
+      saveState();
+      showToast(`已登記自留 ${qty} 個`, 'success');
+      render();
+      openSettingsModal();
+    }
+
+    function saveSettings() {
+      const m = getMetrics();
+      const minStock = m.totalSoldQty + m.totalReservedQty;
+
+      const eventName = document.getElementById('cfg-event').value.trim() || 'FF48';
+      const productName = document.getElementById('cfg-product').value.trim() || '商品';
+      const boothFee = Math.max(0, parseFloat(document.getElementById('cfg-booth').value) || 0);
+      const productionCost = Math.max(0, parseFloat(document.getElementById('cfg-cost').value) || 0);
+      const totalStock = parseInt(document.getElementById('cfg-stock').value, 10);
+      const unitPrice = Math.max(0, parseFloat(document.getElementById('cfg-price').value) || 0);
+
+      if (isNaN(totalStock) || totalStock < minStock) {
+        showToast(`製作數量不能小於已售出+自留 (${minStock} 個)`, 'error');
+        return;
+      }
+
+      state.config = { eventName, productName, boothFee, productionCost, totalStock, unitPrice };
+      saveState();
+
+      // 同步更新銷售頁預設金額
+      if (!saleForm.isTipMode && !saleForm.customAmount) {
+        saleForm.amount = saleForm.qty * unitPrice;
+      }
+
+      closeModal();
+      showToast('設定已儲存並重新計算', 'success');
+      render();
+    }
+
+    // 啟動 App
+    loadState();
+    render();
+  </script>
+</body>
+</html>
